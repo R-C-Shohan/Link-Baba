@@ -17,6 +17,17 @@ window.selectRole = async function(role) {
     if (role === 'admin') {
         const email = prompt('Admin email:');
         if (!email) return;
+
+        if (confirm('Send a password reset email to this address instead of logging in?')) {
+            try {
+                await auth.sendPasswordResetEmail(email);
+                alert('✅ Password reset email sent to ' + email + '. Check your inbox and spam folder.');
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+            return;
+        }
+
         const password = prompt('Admin password:');
         if (!password) return;
 
@@ -106,6 +117,21 @@ window.userSignup = async function() {
     }
 };
 
+window.forgotPassword = async function() {
+    const email = document.getElementById('userEmail').value.trim();
+    if (!email) {
+        alert('Enter your email address first, then click Forgot password.');
+        return;
+    }
+
+    try {
+        await auth.sendPasswordResetEmail(email);
+        alert('✅ Password reset email sent to ' + email + '. Check your inbox (and spam folder).');
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+};
+
 window.guestBrowse = async function() {
     currentUser = null;
     currentRole = 'user';
@@ -163,7 +189,6 @@ async function loadUserInterface() {
 
 async function loadAllLinks() {
     try {
-        // Public approved links
         const publicSnap = await db.collection('approvedLinks')
             .orderBy('timestamp', 'desc').get();
         const publicLinks = [];
@@ -171,7 +196,6 @@ async function loadAllLinks() {
             publicLinks.push({ id: doc.id, ...doc.data(), isPrivate: false });
         });
 
-        // Private links for current user
         let privateLinks = [];
         if (currentUser) {
             const privSnap = await db.collection('privateLinks')

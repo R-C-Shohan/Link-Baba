@@ -17,7 +17,5 @@ if (!firebase.apps.length) {
 const db = firebase.firestore();
 const auth = firebase.auth();
 
-
-
 // Test Firebase connection
 console.log("Firebase initialized:", db ? "✅ Success" : "❌ Failed");
