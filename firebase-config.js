@@ -13,7 +13,8 @@ if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
 }
 const db = firebase.firestore();
+const auth = firebase.auth();
 
-const ADMIN_SECRET = "admin123";
+const ADMIN_SECRET = "admin124";
 
 console.log("Firebase initialized:", db ? "✅ Success" : "❌ Failed");

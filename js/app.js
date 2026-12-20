@@ -13,10 +13,16 @@ console.log("App.js loaded");
 window.selectRole = async function(role) {
     console.log("Role selected:", role);
     
-    if (role === 'admin') {
-        const password = prompt('Enter admin password:');
-        if (password !== ADMIN_SECRET) {
-            alert('Wrong password!');
+        if (role === 'admin') {
+        const email = prompt('Admin email:');
+        if (!email) return;
+        const password = prompt('Admin password:');
+        if (!password) return;
+
+        try {
+            await auth.signInWithEmailAndPassword(email, password);
+        } catch (error) {
+            alert('Login failed: ' + error.message);
             return;
         }
     }
@@ -61,8 +67,11 @@ window.selectRole = async function(role) {
 };
 
 // ========== SWITCH ROLE ==========
-window.switchRole = function() {
+window.switchRole = async function() {
     if (confirm('Switch to different role?')) {
+        if (currentRole === 'admin') {
+            await auth.signOut();
+        }
         currentRole = null;
         const appContainer = document.getElementById('appContainer');
         const roleScreen = document.getElementById('roleScreen');
