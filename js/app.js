@@ -13,7 +13,7 @@ console.log("App.js loaded");
 window.selectRole = async function(role) {
     console.log("Role selected:", role);
     
-        if (role === 'admin') {
+    if (role === 'admin') {
         const email = prompt('Admin email:');
         if (!email) return;
         const password = prompt('Admin password:');
@@ -91,6 +91,9 @@ async function loadUserInterface() {
     await loadAllLinks();
     
     currentUserTab = 'links';
+    searchQuery = '';
+    currentFilter = 'all';
+    
     const tabButtons = document.querySelectorAll('.tab-btn');
     tabButtons.forEach(btn => {
         btn.classList.remove('active');
@@ -135,58 +138,69 @@ window.switchUserTab = function(tab, clickedButton) {
     addFixedStatsBar(categories.length, 0);
 };
 
-function renderUserLinksView() {
-    const container = document.getElementById('mainContent');
-    if (!container) return;
-    
+function getFilteredLinks() {
     let filteredLinks = allLinks;
     if (currentFilter !== 'all') {
         filteredLinks = filteredLinks.filter(link => link.category === currentFilter);
     }
     if (searchQuery) {
         filteredLinks = filteredLinks.filter(link => 
-            link.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (link.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
             (link.description && link.description.toLowerCase().includes(searchQuery.toLowerCase()))
         );
     }
+    return filteredLinks;
+}
+
+function getLinksGridHtml(filteredLinks, highlight = false) {
+    if (filteredLinks.length === 0) {
+        return `
+            <div class="empty-state">
+                <div class="empty-state-icon">🔍</div>
+                <p>No links found</p>
+            </div>
+        `;
+    }
+    return filteredLinks.map(link => `
+        <div class="link-card">
+            <div class="link-category">🏷️ ${escapeHtml(link.category || 'Uncategorized')}</div>
+            <div class="link-title">${highlight ? highlightText(link.title, searchQuery) : escapeHtml(link.title)}</div>
+            ${link.description ? `<div class="link-description">${highlight ? highlightText(link.description, searchQuery) : escapeHtml(link.description)}</div>` : ''}
+            <div class="link-url">
+                <a href="${link.url}" target="_blank">${escapeHtml(link.url.substring(0, 50))}${link.url.length > 50 ? '...' : ''}</a>
+            </div>
+            <div class="link-meta">
+                <span>👤 ${escapeHtml(link.suggestedBy || 'Anonymous')}</span>
+                <span>📅 ${formatDate(link.timestamp)}</span>
+            </div>
+        </div>
+    `).join('');
+}
+
+function renderUserLinksView() {
+    const container = document.getElementById('mainContent');
+    if (!container) return;
     
+    const filteredLinks = getFilteredLinks();
     const categories = ['all', ...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
     
     const html = `
         <div class="search-section">
             <input type="text" class="search-input" placeholder="🔍 Search links..." 
-                   onkeyup="window.searchLinks(this.value)" value="${escapeHtml(searchQuery)}">
+                   oninput="window.searchLinks(this.value)" value="${escapeHtml(searchQuery)}">
         </div>
         
         <div class="category-filters">
             ${categories.map(cat => `
                 <div class="filter-chip ${currentFilter === cat ? 'active' : ''}" 
-                     onclick="window.filterByCategory('${cat}')">
+                     onclick="window.filterByCategory('${escapeHtml(cat).replace(/'/g, "\\'")}')">
                     ${cat === 'all' ? '📌 All' : escapeHtml(cat)}
                 </div>
             `).join('')}
         </div>
         
         <div class="links-grid">
-            ${filteredLinks.length === 0 ? `
-                <div class="empty-state">
-                    <div class="empty-state-icon">🔍</div>
-                    <p>No links found</p>
-                </div>
-            ` : filteredLinks.map(link => `
-                <div class="link-card">
-                    <div class="link-category">🏷️ ${escapeHtml(link.category || 'Uncategorized')}</div>
-                    <div class="link-title">${escapeHtml(link.title)}</div>
-                    ${link.description ? `<div class="link-description">${escapeHtml(link.description)}</div>` : ''}
-                    <div class="link-url">
-                        <a href="${link.url}" target="_blank">${escapeHtml(link.url.substring(0, 50))}${link.url.length > 50 ? '...' : ''}</a>
-                    </div>
-                    <div class="link-meta">
-                        <span>👤 ${escapeHtml(link.suggestedBy || 'Anonymous')}</span>
-                        <span>📅 ${formatDate(link.timestamp)}</span>
-                    </div>
-                </div>
-            `).join('')}
+            ${getLinksGridHtml(filteredLinks, Boolean(searchQuery))}
         </div>
     `;
     container.innerHTML = html;
@@ -509,7 +523,7 @@ window.rejectSuggestion = async function(suggestionId) {
     }
 };
 
-// ========== USER FILTERS ==========
+// ========== USER FILTERS & SEARCH ==========
 window.filterByCategory = function(category) {
     currentFilter = category;
     renderUserLinksView();
@@ -521,36 +535,8 @@ window.searchLinks = function(query) {
     const grid = document.querySelector('.links-grid');
     if (!grid) return;
 
-    let filteredLinks = allLinks;
-    if (currentFilter !== 'all') {
-        filteredLinks = filteredLinks.filter(link => link.category === currentFilter);
-    }
-    if (searchQuery) {
-        filteredLinks = filteredLinks.filter(link =>
-            link.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (link.description && link.description.toLowerCase().includes(searchQuery.toLowerCase()))
-        );
-    }
-
-    grid.innerHTML = filteredLinks.length === 0 ? `
-        <div class="empty-state">
-            <div class="empty-state-icon">🔍</div>
-            <p>No links found</p>
-        </div>
-    ` : filteredLinks.map(link => `
-        <div class="link-card">
-            <div class="link-category">🏷️ ${escapeHtml(link.category || 'Uncategorized')}</div>
-            <div class="link-title">${escapeHtml(link.title)}</div>
-            ${link.description ? `<div class="link-description">${escapeHtml(link.description)}</div>` : ''}
-            <div class="link-url">
-                <a href="${link.url}" target="_blank">${escapeHtml(link.url.substring(0, 50))}${link.url.length > 50 ? '...' : ''}</a>
-            </div>
-            <div class="link-meta">
-                <span>👤 ${escapeHtml(link.suggestedBy || 'Anonymous')}</span>
-                <span>📅 ${formatDate(link.timestamp)}</span>
-            </div>
-        </div>
-    `).join('');
+    const filteredLinks = getFilteredLinks();
+    grid.innerHTML = getLinksGridHtml(filteredLinks, Boolean(searchQuery));
 };
 
 // ========== REFRESH FUNCTION ==========
@@ -614,6 +600,16 @@ function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
+}
+
+function highlightText(text, query) {
+    const safe = escapeHtml(text || '');
+    if (!query) return safe;
+
+    const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(${escapedQuery})`, 'gi');
+
+    return safe.replace(regex, '<mark class="search-highlight">$1</mark>');
 }
 
 function formatDate(timestamp) {
