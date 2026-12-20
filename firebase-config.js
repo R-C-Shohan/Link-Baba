@@ -9,12 +9,15 @@ const firebaseConfig = {
   measurementId: "G-4SL65RFJ01"
 };
 
+// Initialize Firebase
 if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
 }
+
 const db = firebase.firestore();
 const auth = firebase.auth();
 
-const ADMIN_SECRET = "admin124";
 
+
+// Test Firebase connection
 console.log("Firebase initialized:", db ? "✅ Success" : "❌ Failed");
