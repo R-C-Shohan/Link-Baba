@@ -517,7 +517,40 @@ window.filterByCategory = function(category) {
 
 window.searchLinks = function(query) {
     searchQuery = query;
-    renderUserLinksView();
+
+    const grid = document.querySelector('.links-grid');
+    if (!grid) return;
+
+    let filteredLinks = allLinks;
+    if (currentFilter !== 'all') {
+        filteredLinks = filteredLinks.filter(link => link.category === currentFilter);
+    }
+    if (searchQuery) {
+        filteredLinks = filteredLinks.filter(link =>
+            link.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (link.description && link.description.toLowerCase().includes(searchQuery.toLowerCase()))
+        );
+    }
+
+    grid.innerHTML = filteredLinks.length === 0 ? `
+        <div class="empty-state">
+            <div class="empty-state-icon">🔍</div>
+            <p>No links found</p>
+        </div>
+    ` : filteredLinks.map(link => `
+        <div class="link-card">
+            <div class="link-category">🏷️ ${escapeHtml(link.category || 'Uncategorized')}</div>
+            <div class="link-title">${escapeHtml(link.title)}</div>
+            ${link.description ? `<div class="link-description">${escapeHtml(link.description)}</div>` : ''}
+            <div class="link-url">
+                <a href="${link.url}" target="_blank">${escapeHtml(link.url.substring(0, 50))}${link.url.length > 50 ? '...' : ''}</a>
+            </div>
+            <div class="link-meta">
+                <span>👤 ${escapeHtml(link.suggestedBy || 'Anonymous')}</span>
+                <span>📅 ${formatDate(link.timestamp)}</span>
+            </div>
+        </div>
+    `).join('');
 };
 
 // ========== REFRESH FUNCTION ==========
