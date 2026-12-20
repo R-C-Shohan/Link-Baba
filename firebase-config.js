@@ -1,22 +1,19 @@
 // ========== FIREBASE CONFIGURATION ==========
-// REPLACE THIS WITH YOUR FIREBASE CONFIG FROM FIREBASE CONSOLE
 const firebaseConfig = {
-        apiKey: "AIzaSyBSaf2aLZ2GcNDPrifVaYvOpjp4akmGWak",
-        authDomain: "all-necessary-links.firebaseapp.com",
-        projectId: "all-necessary-links",
-        storageBucket: "all-necessary-links.firebasestorage.app",
-        messagingSenderId: "862033165488",
-        appId: "1:862033165488:web:30059aa7b60d5d835a8f75"
-    };
+  apiKey: "AIzaSyAbVzoDqXe3OPcOhD61aZfE157g875Sr9s",
+  authDomain: "link-baba-7899c.firebaseapp.com",
+  projectId: "link-baba-7899c",
+  storageBucket: "link-baba-7899c.firebasestorage.app",
+  messagingSenderId: "505276789413",
+  appId: "1:505276789413:web:507c3a51f083b7f97f934c",
+  measurementId: "G-4SL65RFJ01"
+};
 
-// Initialize Firebase
 if (!firebase.apps.length) {
-    firebase.initializeApp(firebaseConfig);
+  firebase.initializeApp(firebaseConfig);
 }
 const db = firebase.firestore();
 
-// Admin Secret (Change this!)
 const ADMIN_SECRET = "admin123";
 
-// Test Firebase connection
 console.log("Firebase initialized:", db ? "✅ Success" : "❌ Failed");
