@@ -3,77 +3,65 @@ let currentRole = null;       // 'user' | 'admin'
 let currentFilter = 'all';
 let searchQuery = '';
 let allLinks = [];
+let publicLinks = [];
+let privateLinks = [];
 let pendingSuggestions = [];
 let currentUser = null;
 let currentUserTab = 'links';
-let userViewMode = 'all';     // 'all' | 'private' | 'public'
+let inProfileView = false;
 
 console.log("App.js loaded");
 
-// ========== ROLE SELECTION ==========
-window.selectRole = async function(role) {
-    console.log("Role selected:", role);
-
-    if (role === 'admin') {
-        const email = prompt('Admin email:');
-        if (!email) return;
-
-        if (confirm('Send a password reset email to this address instead of logging in?')) {
-            try {
-                await auth.sendPasswordResetEmail(email);
-                alert('✅ Password reset email sent to ' + email + '. Check your inbox and spam folder.');
-            } catch (error) {
-                alert('Error: ' + error.message);
-            }
-            return;
-        }
-
-        const password = prompt('Admin password:');
-        if (!password) return;
-
-        try {
-            await auth.signInWithEmailAndPassword(email, password);
-            currentUser = auth.currentUser;
-        } catch (error) {
-            alert('Admin login failed: ' + error.message);
-            return;
-        }
-
-        currentRole = 'admin';
-        hideScreens();
-        showAppContainer();
-        updateRoleBadge('admin');
-        document.getElementById('tabsContainer').style.display = 'none';
-
-        try {
-            await loadAdminInterface();
-        } catch (error) {
-            console.error("Error loading admin interface:", error);
-        }
-    } else {
-        // User mode -> show auth screen
-        document.getElementById('roleScreen').classList.add('hide');
-        document.getElementById('userAuthScreen').classList.remove('hide');
-    }
-};
-
+// ========== SCREEN NAVIGATION ==========
 function hideScreens() {
     document.getElementById('roleScreen').classList.add('hide');
     document.getElementById('userAuthScreen').classList.add('hide');
+    document.getElementById('adminAuthScreen').classList.add('hide');
 }
 
 function showAppContainer() {
     document.getElementById('appContainer').classList.add('show');
 }
 
+window.openUserAuth = function() {
+    document.getElementById('roleScreen').classList.add('hide');
+    document.getElementById('adminAuthScreen').classList.add('hide');
+    document.getElementById('userAuthScreen').classList.remove('hide');
+};
+
+window.openAdminAuth = function() {
+    document.getElementById('roleScreen').classList.add('hide');
+    document.getElementById('userAuthScreen').classList.add('hide');
+    document.getElementById('adminAuthScreen').classList.remove('hide');
+};
+
+window.backToLanding = function() {
+    document.getElementById('userAuthScreen').classList.add('hide');
+    document.getElementById('adminAuthScreen').classList.add('hide');
+    document.getElementById('roleScreen').style.display = 'flex';
+    document.getElementById('roleScreen').classList.remove('hide');
+};
+
+window.selectRole = async function(role) {
+    if (role === 'admin') window.openAdminAuth();
+    else window.openUserAuth();
+};
+
 function updateRoleBadge(role) {
     const badge = document.getElementById('roleBadge');
-    if (!badge) return;
-    badge.innerHTML = role === 'admin' ? '👑 Admin' : '👤 User';
-    badge.className = `role-badge ${role}`;
+    if (badge) {
+        badge.innerHTML = role === 'admin' ? '👑 Admin' : '👤 User';
+        badge.className = `role-badge ${role}`;
+    }
+
     const status = document.getElementById('userStatus');
     if (status) {
         status.textContent = currentUser ? `✉️ ${currentUser.email}` : '👤 Guest';
+    }
+
+    const profileBtn = document.getElementById('profileBtn');
+    if (profileBtn) {
+        profileBtn.style.display = (role === 'user' && currentUser) ? 'inline-block' : 'none';
     }
 }
 
@@ -87,6 +75,7 @@ window.userLogin = async function() {
         await auth.signInWithEmailAndPassword(email, password);
         currentUser = auth.currentUser;
         currentRole = 'user';
+        inProfileView = false;
         hideScreens();
         showAppContainer();
         updateRoleBadge('user');
@@ -107,6 +96,7 @@ window.userSignup = async function() {
         await auth.createUserWithEmailAndPassword(email, password);
         currentUser = auth.currentUser;
         currentRole = 'user';
+        inProfileView = false;
         hideScreens();
         showAppContainer();
         updateRoleBadge('user');
@@ -117,8 +107,20 @@ window.userSignup = async function() {
     }
 };
 
-window.forgotPassword = async function() {
-    const email = document.getElementById('userEmail').value.trim();
+window.guestBrowse = async function() {
+    currentUser = null;
+    currentRole = 'user';
+    inProfileView = false;
+    hideScreens();
+    showAppContainer();
+    updateRoleBadge('user');
+    document.getElementById('tabsContainer').style.display = 'block';
+    await loadUserInterface();
+};
+
+window.forgotPassword = async function(inputId) {
+    const el = document.getElementById(inputId);
+    const email = el ? el.value.trim() : '';
     if (!email) {
         alert('Enter your email address first, then click Forgot password.');
         return;
@@ -132,14 +134,34 @@ window.forgotPassword = async function() {
     }
 };
 
-window.guestBrowse = async function() {
-    currentUser = null;
-    currentRole = 'user';
-    hideScreens();
-    showAppContainer();
-    updateRoleBadge('user');
-    document.getElementById('tabsContainer').style.display = 'block';
-    await loadUserInterface();
+// ========== ADMIN LOGIN ==========
+window.adminLogin = async function() {
+    const email = document.getElementById('adminEmail').value.trim();
+    const password = document.getElementById('adminPassword').value;
+    if (!email || !password) {
+        alert('Enter admin email and password');
+        return;
+    }
+
+    try {
+        await auth.signInWithEmailAndPassword(email, password);
+        currentUser = auth.currentUser;
+        currentRole = 'admin';
+        inProfileView = false;
+
+        hideScreens();
+        showAppContainer();
+        updateRoleBadge('admin');
+        document.getElementById('tabsContainer').style.display = 'none';
+
+        try {
+            await loadAdminInterface();
+        } catch (error) {
+            console.error("Error loading admin interface:", error);
+        }
+    } catch (error) {
+        alert('Admin login failed: ' + error.message);
+    }
 };
 
 // ========== SWITCH ROLE ==========
@@ -154,10 +176,12 @@ window.switchRole = async function() {
     currentRole = null;
     searchQuery = '';
     currentFilter = 'all';
-    userViewMode = 'all';
+    inProfileView = false;
 
     document.getElementById('appContainer').classList.remove('show');
     document.getElementById('userAuthScreen').classList.add('hide');
+    document.getElementById('adminAuthScreen').classList.add('hide');
+
     const roleScreen = document.getElementById('roleScreen');
     roleScreen.style.display = 'flex';
     roleScreen.classList.remove('hide');
@@ -174,7 +198,7 @@ async function loadUserInterface() {
     currentUserTab = 'links';
     searchQuery = '';
     currentFilter = 'all';
-    userViewMode = 'all';
+    inProfileView = false;
 
     const tabButtons = document.querySelectorAll('.tab-btn');
     tabButtons.forEach(btn => {
@@ -183,20 +207,22 @@ async function loadUserInterface() {
     });
 
     renderUserLinksView();
-    const categories = [...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
+    const categories = [...new Set(publicLinks.map(link => link.category || 'Uncategorized'))];
     addFixedStatsBar(categories.length, 0);
 }
 
 async function loadAllLinks() {
     try {
+        // Public approved links
         const publicSnap = await db.collection('approvedLinks')
             .orderBy('timestamp', 'desc').get();
-        const publicLinks = [];
+        publicLinks = [];
         publicSnap.forEach(doc => {
             publicLinks.push({ id: doc.id, ...doc.data(), isPrivate: false });
         });
 
-        let privateLinks = [];
+        // Private links for current user
+        privateLinks = [];
         if (currentUser) {
             const privSnap = await db.collection('privateLinks')
                 .where('ownerId', '==', currentUser.uid)
@@ -206,7 +232,7 @@ async function loadAllLinks() {
             });
         }
 
-        allLinks = [...privateLinks, ...publicLinks];
+        allLinks = [...publicLinks, ...privateLinks];
         console.log(`Loaded ${allLinks.length} links (${privateLinks.length} private, ${publicLinks.length} public)`);
     } catch (error) {
         console.error('Error loading links:', error);
@@ -214,6 +240,7 @@ async function loadAllLinks() {
 }
 
 window.switchUserTab = function(tab, clickedButton) {
+    inProfileView = false;
     currentUserTab = tab;
     document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
     if (clickedButton) clickedButton.classList.add('active');
@@ -224,18 +251,12 @@ window.switchUserTab = function(tab, clickedButton) {
         renderUserSuggestView();
     }
 
-    const categories = [...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
+    const categories = [...new Set(publicLinks.map(link => link.category || 'Uncategorized'))];
     addFixedStatsBar(categories.length, 0);
 };
 
-function getFilteredLinks() {
-    let filtered = allLinks;
-
-    if (userViewMode === 'private') {
-        filtered = filtered.filter(l => l.isPrivate);
-    } else if (userViewMode === 'public') {
-        filtered = filtered.filter(l => !l.isPrivate);
-    }
+function getFilteredLinks(sourceArray) {
+    let filtered = sourceArray;
 
     if (currentFilter !== 'all') {
         filtered = filtered.filter(l => l.category === currentFilter);
@@ -263,7 +284,7 @@ function getLinksGridHtml(filteredLinks, highlight = false) {
     }
 
     return filteredLinks.map(link => `
-        <div class="link-card">
+        <div class="link-card" style="position:relative;">
             <div class="link-category">
                 🏷️ ${escapeHtml(link.category || 'Uncategorized')}
                 ${link.isPrivate ? '<span style="background:#fde68a;color:#92400e;padding:1px 6px;border-radius:6px;font-size:9px;margin-left:4px;">PRIVATE</span>' : ''}
@@ -277,13 +298,19 @@ function getLinksGridHtml(filteredLinks, highlight = false) {
                 <span>👤 ${escapeHtml(link.suggestedBy || 'Anonymous')}</span>
                 <span>📅 ${formatDate(link.timestamp)}</span>
             </div>
-            <div class="admin-actions">
-                ${link.isPrivate ? `
+
+            ${!link.isPrivate && currentUser ? `
+                <button class="dots-btn" onclick="event.stopPropagation(); window.toggleDotsMenu('${link.id}', event)">⋮</button>
+                <div class="dots-menu" id="dots-${link.id}" style="display:none;">
+                    <button onclick="window.savePublicAsPrivate('${link.id}')">🔒 Save as Private</button>
+                </div>
+            ` : ''}
+
+            ${link.isPrivate ? `
+                <div class="admin-actions">
                     <button class="admin-btn delete-btn" onclick="window.deletePrivateLink('${link.id}')">🗑️ Delete</button>
-                ` : (currentUser ? `
-                    <button class="admin-btn edit-btn" onclick="window.savePublicAsPrivate('${link.id}')">🔒 Save Private</button>
-                ` : '')}
-            </div>
+                </div>
+            ` : ''}
         </div>
     `).join('');
 }
@@ -292,23 +319,15 @@ function renderUserLinksView() {
     const container = document.getElementById('mainContent');
     if (!container) return;
 
-    const filteredLinks = getFilteredLinks();
-    const categories = ['all', ...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
-    const canFilterView = !!currentUser;
+    inProfileView = false;
+    const filteredLinks = getFilteredLinks(publicLinks);
+    const categories = ['all', ...new Set(publicLinks.map(link => link.category || 'Uncategorized'))];
 
     const html = `
         <div class="search-section">
-            <input type="text" class="search-input" placeholder="🔍 Search links..."
+            <input type="text" class="search-input" placeholder="🔍 Search public links..."
                    oninput="window.searchLinks(this.value)" value="${escapeHtml(searchQuery)}">
         </div>
-
-        ${canFilterView ? `
-            <div class="category-filters" style="margin-bottom:12px;">
-                <div class="filter-chip ${userViewMode === 'all' ? 'active' : ''}" onclick="window.setViewMode('all')">📌 All</div>
-                <div class="filter-chip ${userViewMode === 'public' ? 'active' : ''}" onclick="window.setViewMode('public')">🌐 Public</div>
-                <div class="filter-chip ${userViewMode === 'private' ? 'active' : ''}" onclick="window.setViewMode('private')">🔒 Private</div>
-            </div>
-        ` : ''}
 
         <div class="category-filters">
             ${categories.map(cat => `
@@ -326,12 +345,136 @@ function renderUserLinksView() {
     container.innerHTML = html;
 }
 
-window.setViewMode = function(mode) {
-    userViewMode = mode;
-    renderUserLinksView();
+window.filterByCategory = function(category) {
+    currentFilter = category;
+    if (inProfileView) {
+        window.openProfile();
+    } else {
+        renderUserLinksView();
+    }
 };
 
+window.searchLinks = function(query) {
+    searchQuery = query;
+    const grid = document.querySelector('.links-grid');
+    if (!grid) return;
+    const filteredLinks = getFilteredLinks(publicLinks);
+    grid.innerHTML = getLinksGridHtml(filteredLinks, Boolean(searchQuery));
+};
+
+// ========== PROFILE / PRIVATE LINKS ==========
+window.openProfile = function() {
+    if (!currentUser) {
+        alert('Login required.');
+        return;
+    }
+
+    inProfileView = true;
+    currentFilter = 'all';
+    searchQuery = '';
+
+    const container = document.getElementById('mainContent');
+    const filteredPrivate = privateLinks;
+
+    const html = `
+        <div class="action-buttons">
+            <button class="action-btn add" onclick="window.backToPublic()">⬅️ Back to Public Links</button>
+        </div>
+
+        <h3 style="margin: 0 0 10px 0;">👤 Profile — ${escapeHtml(currentUser.email)}</h3>
+        <p style="margin-bottom: 15px; color: #4b5563; font-size: 13px;">🔒 Your Private Links (${privateLinks.length})</p>
+
+        <div class="links-grid">
+            ${getLinksGridHtml(filteredPrivate, false)}
+        </div>
+    `;
+    container.innerHTML = html;
+    const categories = [...new Set(publicLinks.map(link => link.category || 'Uncategorized'))];
+    addFixedStatsBar(categories.length, 0);
+};
+
+window.backToPublic = function() {
+    inProfileView = false;
+    renderUserLinksView();
+    const categories = [...new Set(publicLinks.map(link => link.category || 'Uncategorized'))];
+    addFixedStatsBar(categories.length, 0);
+};
+
+window.toggleDotsMenu = function(linkId, event) {
+    event.stopPropagation();
+    const menu = document.getElementById(`dots-${linkId}`);
+    if (!menu) return;
+
+    document.querySelectorAll('.dots-menu').forEach(m => {
+        if (m !== menu) m.style.display = 'none';
+    });
+
+    menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+
+    if (menu.style.display === 'block') {
+        const close = function() {
+            menu.style.display = 'none';
+            document.removeEventListener('click', close);
+        };
+        document.addEventListener('click', close);
+    }
+};
+
+window.savePublicAsPrivate = async function(linkId) {
+    if (!currentUser) {
+        alert('Login first to save private links.');
+        return;
+    }
+
+    const publicLink = publicLinks.find(l => l.id === linkId);
+    if (!publicLink) return;
+
+    const normalizedUrl = (publicLink.url || '').toLowerCase().replace(/\/+$/, '');
+    const alreadyPrivate = privateLinks.some(l =>
+        (l.url || '').toLowerCase().replace(/\/+$/, '') === normalizedUrl
+    );
+
+    if (alreadyPrivate) {
+        alert('⚠️ You already saved this link privately.');
+        return;
+    }
+
+    try {
+        await db.collection('privateLinks').add({
+            title: publicLink.title,
+            url: publicLink.url,
+            description: publicLink.description || '',
+            category: publicLink.category || 'Uncategorized',
+            ownerId: currentUser.uid,
+            suggestedBy: currentUser.email,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        alert('✅ Saved to your private links!');
+        await loadAllLinks();
+        if (inProfileView) window.openProfile();
+        else renderUserLinksView();
+        const categories = [...new Set(publicLinks.map(link => link.category || 'Uncategorized'))];
+        addFixedStatsBar(categories.length, 0);
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+};
+
+window.deletePrivateLink = async function(linkId) {
+    if (!confirm('Delete this private link?')) return;
+    try {
+        await db.collection('privateLinks').doc(linkId).delete();
+        alert('✅ Private link deleted!');
+        await loadAllLinks();
+        window.openProfile();
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+};
+
+// ========== ADD LINK / SUGGEST FORM ==========
 function renderUserSuggestView() {
+    inProfileView = false;
     const container = document.getElementById('mainContent');
     const isLoggedIn = !!currentUser;
 
@@ -387,7 +530,6 @@ window.submitSuggestion = async function() {
         return;
     }
 
-    // Normalize URL for duplicate check
     const normalizedUrl = url.toLowerCase().replace(/\/+$/, '');
     const alreadyExists = allLinks.some(link =>
         (link.url || '').toLowerCase().replace(/\/+$/, '') === normalizedUrl
@@ -451,59 +593,6 @@ window.submitSuggestion = async function() {
     }
 };
 
-window.deletePrivateLink = async function(linkId) {
-    if (!confirm('Delete this private link?')) return;
-    try {
-        await db.collection('privateLinks').doc(linkId).delete();
-        alert('✅ Private link deleted!');
-        await loadAllLinks();
-        renderUserLinksView();
-        const categories = [...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
-        addFixedStatsBar(categories.length, 0);
-    } catch (error) {
-        alert('Error: ' + error.message);
-    }
-};
-
-window.savePublicAsPrivate = async function(linkId) {
-    if (!currentUser) {
-        alert('Login first to save private links.');
-        return;
-    }
-
-    const publicLink = allLinks.find(l => l.id === linkId && !l.isPrivate);
-    if (!publicLink) return;
-
-    const normalizedUrl = (publicLink.url || '').toLowerCase().replace(/\/+$/, '');
-    const alreadyPrivate = allLinks.some(l =>
-        l.isPrivate && (l.url || '').toLowerCase().replace(/\/+$/, '') === normalizedUrl
-    );
-
-    if (alreadyPrivate) {
-        alert('⚠️ You already saved this link privately.');
-        return;
-    }
-
-    try {
-        await db.collection('privateLinks').add({
-            title: publicLink.title,
-            url: publicLink.url,
-            description: publicLink.description || '',
-            category: publicLink.category || 'Uncategorized',
-            ownerId: currentUser.uid,
-            suggestedBy: currentUser.email,
-            timestamp: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        alert('✅ Saved to your private links!');
-        await loadAllLinks();
-        renderUserLinksView();
-        const categories = [...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
-        addFixedStatsBar(categories.length, 0);
-    } catch (error) {
-        alert('Error: ' + error.message);
-    }
-};
-
 // ========== ADMIN INTERFACE ==========
 async function loadAdminInterface() {
     await loadAllLinks();
@@ -528,7 +617,7 @@ async function loadPendingSuggestions() {
 
 function renderAdminInterface() {
     const container = document.getElementById('mainContent');
-    const categories = [...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
+    const categories = [...new Set(publicLinks.map(link => link.category || 'Uncategorized'))];
 
     const html = `
         <div class="action-buttons">
@@ -541,9 +630,9 @@ function renderAdminInterface() {
 
         <h3 style="margin: 0 0 15px 0;">📖 Manage Existing Links</h3>
         <div class="links-grid">
-            ${allLinks.length === 0 ?
+            ${publicLinks.length === 0 ?
                 '<div class="empty-state"><div class="empty-state-icon">📭</div><p>No links yet. Click "Add New Link" to get started!</p></div>' :
-                allLinks.map(link => `
+                publicLinks.map(link => `
                     <div class="link-card">
                         <div class="link-category">🏷️ ${escapeHtml(link.category || 'Uncategorized')}</div>
                         <div class="link-title">${escapeHtml(link.title)}</div>
@@ -564,7 +653,7 @@ function renderAdminInterface() {
 
 // ========== ADD LINK MODAL ==========
 window.openAddLinkModal = function() {
-    const categories = [...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
+    const categories = [...new Set(publicLinks.map(link => link.category || 'Uncategorized'))];
 
     const modalHtml = `
         <div id="addLinkModal" class="modal-overlay">
@@ -616,7 +705,7 @@ window.addLinkFromModal = async function() {
     }
 
     const normalizedUrl = url.toLowerCase().replace(/\/+$/, '');
-    const alreadyExists = allLinks.some(link =>
+    const alreadyExists = publicLinks.some(link =>
         (link.url || '').toLowerCase().replace(/\/+$/, '') === normalizedUrl
     );
 
@@ -784,30 +873,15 @@ window.rejectSuggestion = async function(suggestionId) {
     }
 };
 
-// ========== USER FILTERS & SEARCH ==========
-window.filterByCategory = function(category) {
-    currentFilter = category;
-    renderUserLinksView();
-};
-
-window.searchLinks = function(query) {
-    searchQuery = query;
-
-    const grid = document.querySelector('.links-grid');
-    if (!grid) return;
-
-    const filteredLinks = getFilteredLinks();
-    grid.innerHTML = getLinksGridHtml(filteredLinks, Boolean(searchQuery));
-};
-
 // ========== REFRESH FUNCTION ==========
 window.refreshApp = async function() {
     if (currentRole === 'admin') {
         await loadAdminInterface();
     } else if (currentRole === 'user') {
         await loadAllLinks();
-        renderUserLinksView();
-        const categories = [...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
+        if (inProfileView) window.openProfile();
+        else renderUserLinksView();
+        const categories = [...new Set(publicLinks.map(link => link.category || 'Uncategorized'))];
         addFixedStatsBar(categories.length, 0);
     }
 };
@@ -822,9 +896,10 @@ function addFixedStatsBar(totalCategories, pendingCount = 0) {
     const timeString = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
     let topCategory = 'None', topCategoryCount = 0;
-    if (allLinks.length > 0) {
+    const source = currentRole === 'admin' ? publicLinks : publicLinks;
+    if (source.length > 0) {
         const categoryCount = {};
-        allLinks.forEach(link => {
+        source.forEach(link => {
             const cat = link.category || 'Uncategorized';
             categoryCount[cat] = (categoryCount[cat] || 0) + 1;
             if (categoryCount[cat] > topCategoryCount) {
@@ -835,15 +910,17 @@ function addFixedStatsBar(totalCategories, pendingCount = 0) {
     }
 
     let daysSinceLast = 'No links';
-    if (allLinks.length > 0 && allLinks[0]?.timestamp) {
-        const diffDays = Math.floor((new Date() - allLinks[0].timestamp.toDate()) / (1000 * 60 * 60 * 24));
+    if (source.length > 0 && source[0]?.timestamp) {
+        const diffDays = Math.floor((new Date() - source[0].timestamp.toDate()) / (1000 * 60 * 60 * 24));
         daysSinceLast = diffDays === 0 ? 'Today' : `${diffDays}d ago`;
     }
+
+    const totalCount = currentRole === 'admin' ? publicLinks.length : publicLinks.length;
 
     const statsHtml = `
         <div class="stats-fixed-bottom">
             <div class="stats-grid">
-                <div class="stat-card"><div class="stat-icon">📚</div><div class="stat-number">${allLinks.length}</div><div class="stat-label">Total</div></div>
+                <div class="stat-card"><div class="stat-icon">📚</div><div class="stat-number">${totalCount}</div><div class="stat-label">Public</div></div>
                 ${currentRole === 'admin' ?
                     `<div class="stat-card" onclick="window.openPendingModal()" style="${pendingCount > 0 ? 'background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; cursor: pointer;' : ''}">
                         <div class="stat-icon">⏳</div><div class="stat-number">${pendingCount}</div><div class="stat-label">Pending</div>
@@ -852,41 +929,3 @@ function addFixedStatsBar(totalCategories, pendingCount = 0) {
                 }
                 <div class="stat-card"><div class="stat-icon">🕐</div><div class="stat-number">${daysSinceLast}</div><div class="stat-label">Latest</div></div>
                 <div class="stat-card" onclick="window.refreshApp()"><div class="stat-icon">🔄</div><div class="stat-number">Refresh</div><div class="stat-label">${dateString} ${timeString}</div></div>
-            </div>
-        </div>
-    `;
-    document.body.insertAdjacentHTML('beforeend', statsHtml);
-}
-
-// ========== HELPER FUNCTIONS ==========
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-function highlightText(text, query) {
-    const safe = escapeHtml(text || '');
-    if (!query) return safe;
-
-    const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`(${escapedQuery})`, 'gi');
-
-    return safe.replace(regex, '<mark class="search-highlight">$1</mark>');
-}
-
-function formatDate(timestamp) {
-    if (!timestamp || !timestamp.toDate) return 'Recent';
-    const date = timestamp.toDate();
-    const diffDays = Math.floor((new Date() - date) / (1000 * 60 * 60 * 24));
-    if (diffDays === 0) return 'Today';
-    if (diffDays === 1) return 'Yesterday';
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
-}
-
-// ========== INITIALIZATION ==========
-document.addEventListener('DOMContentLoaded', () => {
-    console.log("LinkHub App Ready");
-});

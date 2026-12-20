@@ -17,16 +17,20 @@
         <p>Community Curated Links</p>
     </div>
 
-    <!-- Role Selection Screen -->
+    <!-- Landing Screen -->
     <div class="role-screen" id="roleScreen">
+        <!-- Separate Admin button in upper right corner -->
+        <button class="corner-admin-btn" onclick="window.openAdminAuth()">👑 Admin</button>
+
         <div class="role-card">
             <div class="logo">🔗</div>
             <h1>Welcome to LinkBaba</h1>
-            <p>Your curated community link directory</p>
+            <p>Discover, save, and share the best links — curated by the community.</p>
             <div class="role-buttons">
-                <button class="role-btn user-btn" onclick="window.selectRole('user')">📚 Browse Links</button>
-                <button class="role-btn admin-btn" onclick="window.selectRole('admin')">👑 Admin Panel</button>
+                <button class="role-btn user-btn" onclick="window.openUserAuth()">👤 Login / Sign Up</button>
             </div>
+            <button class="switch-role-btn" style="margin-top:15px; width:100%; padding:10px; font-size:13px;"
+                    onclick="window.guestBrowse()">👀 Continue as Guest</button>
         </div>
     </div>
 
@@ -34,7 +38,7 @@
     <div class="role-screen hide" id="userAuthScreen">
         <div class="role-card">
             <div class="logo">👤</div>
-            <h1>Sign In</h1>
+            <h1>User Sign In</h1>
             <p>Login or create an account to save private links</p>
             <div class="form-group">
                 <label>Email</label>
@@ -49,9 +53,31 @@
                 <button class="submit-btn" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" onclick="window.userSignup()">Sign Up</button>
             </div>
             <button class="switch-role-btn" style="margin-top:10px; width:100%; padding:8px; font-size:12px;"
-                    onclick="window.forgotPassword()">Forgot password?</button>
-            <button class="switch-role-btn" style="margin-top:8px; width:100%; padding:8px; font-size:13px;"
-                    onclick="window.guestBrowse()">Continue as Guest</button>
+                    onclick="window.forgotPassword('userEmail')">Forgot password?</button>
+            <button class="switch-role-btn" style="margin-top:8px; width:100%; padding:8px; font-size:12px;"
+                    onclick="window.backToLanding()">← Back</button>
+        </div>
+    </div>
+
+    <!-- Admin Auth Screen -->
+    <div class="role-screen hide" id="adminAuthScreen">
+        <div class="role-card">
+            <div class="logo">👑</div>
+            <h1>Admin Sign In</h1>
+            <p>Restricted access for LinkBaba administrators</p>
+            <div class="form-group">
+                <label>Admin Email</label>
+                <input type="email" id="adminEmail" placeholder="admin@example.com" autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="adminPassword" placeholder="Password" autocomplete="current-password">
+            </div>
+            <button class="submit-btn" style="margin-top:10px;" onclick="window.adminLogin()">Login as Admin</button>
+            <button class="switch-role-btn" style="margin-top:10px; width:100%; padding:8px; font-size:12px;"
+                    onclick="window.forgotPassword('adminEmail')">Forgot password?</button>
+            <button class="switch-role-btn" style="margin-top:8px; width:100%; padding:8px; font-size:12px;"
+                    onclick="window.backToLanding()">← Back</button>
         </div>
     </div>
 
@@ -67,6 +93,7 @@
                 <div style="display:flex; align-items:center; gap:8px;">
                     <span id="userStatus" style="font-size:11px; color:#6b7280;"></span>
                     <div class="role-badge" id="roleBadge"></div>
+                    <button class="switch-role-btn" id="profileBtn" onclick="window.openProfile()" style="display:none;">👤 Profile</button>
                     <button class="switch-role-btn" onclick="window.switchRole()">⟳ Switch</button>
                 </div>
             </div>
