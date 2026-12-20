@@ -277,11 +277,13 @@ function getLinksGridHtml(filteredLinks, highlight = false) {
                 <span>👤 ${escapeHtml(link.suggestedBy || 'Anonymous')}</span>
                 <span>📅 ${formatDate(link.timestamp)}</span>
             </div>
-            ${link.isPrivate ? `
-                <div class="admin-actions">
+            <div class="admin-actions">
+                ${link.isPrivate ? `
                     <button class="admin-btn delete-btn" onclick="window.deletePrivateLink('${link.id}')">🗑️ Delete</button>
-                </div>
-            ` : ''}
+                ` : (currentUser ? `
+                    <button class="admin-btn edit-btn" onclick="window.savePublicAsPrivate('${link.id}')">🔒 Save Private</button>
+                ` : '')}
+            </div>
         </div>
     `).join('');
 }
@@ -385,6 +387,17 @@ window.submitSuggestion = async function() {
         return;
     }
 
+    // Normalize URL for duplicate check
+    const normalizedUrl = url.toLowerCase().replace(/\/+$/, '');
+    const alreadyExists = allLinks.some(link =>
+        (link.url || '').toLowerCase().replace(/\/+$/, '') === normalizedUrl
+    );
+
+    if (alreadyExists) {
+        alert('⚠️ This link already exists in your list or in public links.');
+        return;
+    }
+
     try {
         if (currentUser) {
             const visibility = document.getElementById('suggestVisibility')?.value || 'public';
@@ -443,6 +456,45 @@ window.deletePrivateLink = async function(linkId) {
     try {
         await db.collection('privateLinks').doc(linkId).delete();
         alert('✅ Private link deleted!');
+        await loadAllLinks();
+        renderUserLinksView();
+        const categories = [...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
+        addFixedStatsBar(categories.length, 0);
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+};
+
+window.savePublicAsPrivate = async function(linkId) {
+    if (!currentUser) {
+        alert('Login first to save private links.');
+        return;
+    }
+
+    const publicLink = allLinks.find(l => l.id === linkId && !l.isPrivate);
+    if (!publicLink) return;
+
+    const normalizedUrl = (publicLink.url || '').toLowerCase().replace(/\/+$/, '');
+    const alreadyPrivate = allLinks.some(l =>
+        l.isPrivate && (l.url || '').toLowerCase().replace(/\/+$/, '') === normalizedUrl
+    );
+
+    if (alreadyPrivate) {
+        alert('⚠️ You already saved this link privately.');
+        return;
+    }
+
+    try {
+        await db.collection('privateLinks').add({
+            title: publicLink.title,
+            url: publicLink.url,
+            description: publicLink.description || '',
+            category: publicLink.category || 'Uncategorized',
+            ownerId: currentUser.uid,
+            suggestedBy: currentUser.email,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        alert('✅ Saved to your private links!');
         await loadAllLinks();
         renderUserLinksView();
         const categories = [...new Set(allLinks.map(link => link.category || 'Uncategorized'))];
@@ -560,6 +612,16 @@ window.addLinkFromModal = async function() {
 
     if (!title || !url) {
         alert('Please fill in both title and URL');
+        return;
+    }
+
+    const normalizedUrl = url.toLowerCase().replace(/\/+$/, '');
+    const alreadyExists = allLinks.some(link =>
+        (link.url || '').toLowerCase().replace(/\/+$/, '') === normalizedUrl
+    );
+
+    if (alreadyExists) {
+        alert('⚠️ This link already exists.');
         return;
     }
 
