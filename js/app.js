@@ -929,3 +929,41 @@ function addFixedStatsBar(totalCategories, pendingCount = 0) {
                 }
                 <div class="stat-card"><div class="stat-icon">🕐</div><div class="stat-number">${daysSinceLast}</div><div class="stat-label">Latest</div></div>
                 <div class="stat-card" onclick="window.refreshApp()"><div class="stat-icon">🔄</div><div class="stat-number">Refresh</div><div class="stat-label">${dateString} ${timeString}</div></div>
+            </div>
+        </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', statsHtml);
+}
+
+// ========== HELPER FUNCTIONS ==========
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function highlightText(text, query) {
+    const safe = escapeHtml(text || '');
+    if (!query) return safe;
+
+    const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(${escapedQuery})`, 'gi');
+
+    return safe.replace(regex, '<mark class="search-highlight">$1</mark>');
+}
+
+function formatDate(timestamp) {
+    if (!timestamp || !timestamp.toDate) return 'Recent';
+    const date = timestamp.toDate();
+    const diffDays = Math.floor((new Date() - date) / (1000 * 60 * 60 * 24));
+    if (diffDays === 0) return 'Today';
+    if (diffDays === 1) return 'Yesterday';
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
+}
+
+// ========== INITIALIZATION ==========
+document.addEventListener('DOMContentLoaded', () => {
+    console.log("LinkHub App Ready");
+});
